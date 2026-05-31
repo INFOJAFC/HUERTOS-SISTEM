@@ -4,6 +4,19 @@ async function crud(ruta, campos) {
   const form = document.getElementById("formulario");
   const tabla = document.getElementById("tabla");
   let editando = null;
+    const buscar = document.createElement("input");
+  buscar.className = "form-control mb-2";
+  buscar.placeholder = "Buscar...";
+  tabla.closest("table").before(buscar);
+
+  buscar.oninput = () => {
+    const texto = buscar.value.toLowerCase();
+    [...tabla.rows].forEach(fila => {
+      const contenido = [...fila.cells].slice(0, -1).map(c => c.textContent).join(" ");
+      fila.hidden = !contenido.toLowerCase().includes(texto);
+    });
+  };
+
 
   // 1. Llenar las listas desplegables
   for (const c of campos.filter(c => c.origen)) {
@@ -16,6 +29,7 @@ async function crud(ruta, campos) {
   async function cargar() {
     const lista = await api(ruta);
     tabla.innerHTML = "";
+    buscar.value = "";
     lista.forEach(item => {
       const fila = tabla.insertRow();
       campos.forEach(c => {
