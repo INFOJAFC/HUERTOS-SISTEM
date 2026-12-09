@@ -45,7 +45,6 @@ CREATE TABLE siembra (
     ) NOT NULL DEFAULT 'sembrado',
 
     FOREIGN KEY (id_parcela) REFERENCES parcela(id_parcela),
-
     FOREIGN KEY (id_cultivo) REFERENCES cultivo(id_cultivo)
 );
 
