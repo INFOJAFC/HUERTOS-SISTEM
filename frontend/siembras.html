@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Siembras</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+  <div class="container mt-4">
+    <h4>Siembras</h4>
+    <form id="formulario" class="d-flex gap-2 mb-3">
+      <select name="parcela_id" class="form-select" required></select>
+      <select name="cultivo_id" class="form-select" required></select>
+      <input name="fecha_siembra" type="date" class="form-control" required>
+      <input name="cantidad" type="number" step="0.01" min="0.01" class="form-control" placeholder="Cantidad" required>
+      <select name="unidad" class="form-select"><option>plantas</option><option>gramos</option><option>semillas</option></select>
+      <button class="btn btn-success">Guardar</button>
+      <button type="reset" class="btn btn-secondary">Limpiar</button>
+    </form>
+
+    <form id="cosecha" class="card card-body bg-light mb-3 d-none">
+      <h5 id="titulo"></h5>
+      <div class="d-flex gap-2">
+        <input name="fecha_cosecha" type="date" class="form-control" required>
+        <input name="cantidad_kg" type="number" step="0.01" min="0.01" class="form-control" placeholder="Kilos" required>
+        <input name="observaciones" class="form-control" placeholder="Observaciones">
+        <button class="btn btn-success">Registrar</button>
+      </div>
+    </form>
+
+    <table class="table table-striped">
+      <thead><tr><th>Parcela</th><th>Cultivo</th><th>Fecha</th><th>Cantidad</th><th>Estado</th><th>Acciones</th></tr></thead>
+      <tbody id="tabla"></tbody>
+    </table>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    menu();
+    const form = document.getElementById("formulario");
+    const formCosecha = document.getElementById("cosecha");
+    const tabla = document.getElementById("tabla");
+    const esAdmin = localStorage.getItem("rol") === "admin";
+    let editando = null;
+    let cosechando = null;
+    let parcelas = {};
+
+    // 1. Llenar las listas desplegables
+    async function iniciar() {
+      const huertos = await api("/huertos");
+      (await api("/parcelas")).forEach(p => {
+        const huerto = huertos.find(h => h.id === p.huerto_id);
+        parcelas[p.id] = huerto.nombre + " - " + p.codigo;
+        form.elements.parcela_id.add(new Option(parcelas[p.id], p.id));
+      });
+      (await api("/cultivos")).forEach(c =>
+        form.elements.cultivo_id.add(new Option(c.nombre, c.id)));
+      await cargar();
+    }
+
+    // 2. Mostrar las siembras
+    async function cargar() {
+      const lista = await api("/siembras");
+      tabla.innerHTML = "";
+      lista.forEach(s => {
+        const fila = tabla.insertRow();
+        [parcelas[s.parcela_id], s.cultivo, s.fecha_siembra,
+         s.cantidad + " " + s.unidad, s.estado].forEach(t => fila.insertCell().textContent = t);
+        const acciones = fila.insertCell();
+        if (s.estado === "sembrado") boton(acciones, "Creciendo", "btn-info", () => crecer(s));
+        boton(acciones, "Cosechar", "btn-success", () => abrirCosecha(s));
+        boton(acciones, "Editar", "btn-warning", () => editar(s));
+        if (esAdmin) boton(acciones, "Eliminar", "btn-danger", () => eliminar(s));
+      });
+    }
+
+    function boton(lugar, texto, color, accion) {
+      const b = document.createElement("button");
+      b.textContent = texto;
+      b.className = "btn btn-sm me-1 " + color;
+      b.onclick = accion;
+      lugar.appendChild(b);
+    }
+
+    // Ejecuta una acción, recarga la tabla y muestra errores
+    async function hacer(accion) {
+      try { await accion(); await cargar(); }
+      catch (error) { alert(error.message); }
+    }
+
+    const crecer = s => hacer(() =>
+      api("/siembras/" + s.id + "/estado", "PATCH", { estado: "en_crecimiento" }));
+
+    function eliminar(s) {
+      if (confirm("¿Eliminar esta siembra?")) hacer(() => api("/siembras/" + s.id, "DELETE"));
+    }
+
+    function editar(s) {
+      editando = s.id;
+      ["parcela_id", "cultivo_id", "fecha_siembra", "cantidad", "unidad"]
+        .forEach(n => form.elements[n].value = s[n]);
+    }
+
+    function abrirCosecha(s) {
+      cosechando = s.id;
+      formCosecha.reset();
+      formCosecha.elements.fecha_cosecha.value = new Date().toLocaleDateString("en-CA");
+      document.getElementById("titulo").textContent =
+        "Cosecha de " + s.cultivo + " (" + parcelas[s.parcela_id] + ")";
+      formCosecha.classList.remove("d-none");
+    }
+
+    form.onreset = () => editando = null;
+
+    // 3. Guardar siembra (POST o PUT)
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const datos = Object.fromEntries(new FormData(form));
+      hacer(async () => {
+        if (editando) await api("/siembras/" + editando, "PUT", datos);
+        else await api("/siembras", "POST", datos);
+        form.reset();
+      });
+    };
+
+    // 4. Registrar cosecha
+    formCosecha.onsubmit = (e) => {
+      e.preventDefault();
+      const datos = Object.fromEntries(new FormData(formCosecha));
+      datos.siembra_id = cosechando;
+      hacer(async () => {
+        await api("/cosechas", "POST", datos);
+        formCosecha.classList.add("d-none");
+      });
+    };
+
+    iniciar().catch(error => alert(error.message));
+  </script>
+</body>
+</html>
