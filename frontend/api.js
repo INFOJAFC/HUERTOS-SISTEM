@@ -33,6 +33,7 @@ function menu() {
       <a class="nav-link text-white" href="cultivos.html">Cultivos</a>
       <a class="nav-link text-white" href="siembras.html">Siembras</a>
       <a class="nav-link text-white" href="reportes.html">Reportes</a>
+      <a class="nav-link text-white" href="panel.html">Panel</a>
       <button class="btn btn-light btn-sm ms-auto" onclick="salir()">Cerrar sesión</button>
     </nav>`);
 }
